@@ -200,7 +200,7 @@ td.mail a:hover{color:var(--accent-ink);text-decoration:underline}
 .kmore{font-size:12px;color:var(--muted);padding:2px 6px}
 
 /* Partnerships */
-.deals{display:flex;gap:18px;overflow-x:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding:4px 4px 18px;margin:0 -4px;scrollbar-width:none;overscroll-behavior-x:contain}
+.deals{display:flex;gap:18px;overflow-x:hidden;scroll-snap-type:x mandatory;scroll-padding-left:4px;scroll-behavior:smooth;padding:4px 4px 18px;margin:0 -4px;scrollbar-width:none;overscroll-behavior-x:contain}
 .deals > .deal{flex:0 0 300px;scroll-snap-align:start}
 .deals::-webkit-scrollbar{display:none}
 .deal-row{position:relative}
@@ -396,6 +396,7 @@ footer{margin-top:28px;font-size:12px;color:var(--muted);line-height:1.6}
   <symbol id="i-cols" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="8" cy="18" r="1.6"/></symbol>
   <symbol id="i-yt" viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="4"/><path d="m10 9.5 5 2.5-5 2.5z"/></symbol>
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
@@ -836,9 +837,11 @@ function renderDeals(){
 
 function navState(){ document.querySelectorAll("#dealsWrap .deal-row").forEach(w => {
   const row = w.querySelector(".deals"), max = row.scrollWidth - row.clientWidth - 2;
-  w.classList.toggle("can-right", max > 0 && row.scrollLeft < max); w.classList.toggle("can-left", row.scrollLeft > 2); }); }
+  w.classList.toggle("can-right", max > 0 && row.scrollLeft < max); if (row.scrollLeft <= 8 && !row._moving) delete w.dataset.moved;
+  w.classList.toggle("can-left", !!w.dataset.moved && row.scrollLeft > 8); }); }
 $("#dealsWrap").addEventListener("click", e => { const b = e.target.closest(".row-next,.row-prev"); if (!b) return; e.stopPropagation();
   const row = b.parentElement.querySelector(".deals"), step = row.clientWidth * .85 * (b.classList.contains("row-prev") ? -1 : 1);
+  if (b.classList.contains("row-next")) { b.parentElement.dataset.moved = "1"; row._moving = true; clearTimeout(row._t); row._t = setTimeout(() => { row._moving = false; navState(); }, 700); }
   row.scrollBy({left: step, behavior:"smooth"}); });
 $("#dealsWrap").addEventListener("scroll", navState, true);
 
@@ -869,13 +872,14 @@ $("#importBtn").onclick = () => { mode = "import"; $("#csvTitle").textContent = 
 $("#csvCancel").onclick = () => dlg.close();
 $("#csvFile").onchange = async e => { const f = e.target.files[0]; if (f) $("#csvText").value = await f.text(); };
 $("#csvGo").onclick = async () => {
-  if (mode === "export") { try { await navigator.clipboard.writeText($("#csvText").value); $("#csvMsg").textContent = "Copied to clipboard."; }
+  if (mode === "export" || mode === "code") { try { await navigator.clipboard.writeText($("#csvText").value); $("#csvMsg").textContent = "Copied to clipboard."; }
     catch { $("#csvText").select(); $("#csvMsg").textContent = "Selected. Press Ctrl or Cmd + C to copy."; } return; }
   try { const t = $("#csvText").value.trim(); const rows = t.startsWith("[") ? JSON.parse(t) : parseCsv(t);
     if (!rows.length) throw new Error("No rows found.");
     load(normalize(rows), false, `Imported ${rows.length} rows (this session only)`); $("#csvMsg").textContent = `Imported ${rows.length} creators.`; setTimeout(() => dlg.close(), 500); }
   catch (err) { $("#csvMsg").textContent = err.message; }
 };
+
 
 /* ============ Load ============ */
 function renderAll(){ applyRange(); renderKpis(); renderDir(); renderDeals(); }
